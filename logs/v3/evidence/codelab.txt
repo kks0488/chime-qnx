@@ -1,0 +1,15 @@
+Host command: ./run_demo.sh --shell
+QNX chime-qnx 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+QNX guest: /dev/chime is active. Use exit to stop the lab.
+Guest commands, passed to the QNX shell:
+  uname -s
+  test -c /dev/chime || exit 1
+  printf belt > /dev/chime
+  printf adas > /dev/chime
+  cat /tmp/chime.csv
+  exit
+Guest output:
+QNX
+pid,command,started_ns,served_ns,priority
+757785,belt,5212366729,5214368462,10
+765977,adas,5215447409,5217457176,10

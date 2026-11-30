@@ -1,0 +1,10 @@
+order,load,mode,repeat,trial
+1,current,on,1,current-on-r1
+2,current,off,1,current-off-r1
+3,current,high,1,current-high-r1
+4,current,off,2,current-off-r2
+5,current,high,2,current-high-r2
+6,current,on,2,current-on-r2
+7,current,high,3,current-high-r3
+8,current,on,3,current-on-r3
+9,current,off,3,current-off-r3

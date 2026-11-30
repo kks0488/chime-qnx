@@ -1,0 +1,33 @@
+
+MIXED LOAD | off | current | turn and routine notifications
+CHIME WATCH | QNX | priority inheritance OFF | turn deadline 20 ms
+35.81s | TURN +91 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s
+35.81s | TURN +0 / 91 | >20 ms 64 | max 290.257 ms | AI  62.7 tok/s

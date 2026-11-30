@@ -1,0 +1,10 @@
+order,load,mode,repeat,trial,beats,over_20_ms,max_turn_ms,tokens,tokens_per_s,inference_cpu_s,wall_limited_windows,routine_count,max_routine_ms,p95_routine_ms,turn_handler_priorities,routine_handler_priorities,routine_boosted,media_scheduled,media_enqueued_by_30s,media_served_by_30s,media_served_after_30s,media_handler_priorities,media_expected_priority_by_30s,media_max_enqueue_lag_ms
+1,current,on,1,current-on-r1,91,0,4.999,2246,74.87,21.882,0,725,293.711,272.790,30,15,0,6000,6000,3125,2875,10/30,3124,0.938
+2,current,off,1,current-off-r1,91,63,285.225,2238,74.60,21.873,0,725,295.144,275.829,10,10,0,6000,6000,3130,2870,10,3130,0.277
+3,current,high,1,current-high-r1,91,0,6.828,1620,54.00,16.036,77,725,3.892,2.796,30,30,0,6000,6000,6000,0,30,6000,0.806
+4,current,off,2,current-off-r2,91,64,290.257,2247,74.90,21.898,0,725,294.817,276.047,10,10,0,6000,6000,3122,2878,10,3122,0.204
+5,current,high,2,current-high-r2,91,0,6.917,1650,55.00,16.065,77,725,3.922,2.867,30,30,0,6000,6000,6000,0,30,6000,0.857
+6,current,on,2,current-on-r2,91,0,4.823,2255,75.17,21.879,0,725,294.091,272.533,30,15,0,6000,6000,3136,2864,10/30,3135,0.716
+7,current,high,3,current-high-r3,91,0,6.950,1653,55.10,16.072,77,725,3.969,2.893,30,30,0,6000,6000,6000,0,30,6000,0.859
+8,current,on,3,current-on-r3,91,0,4.678,2255,75.17,21.889,0,725,294.928,272.802,30,15,0,6000,6000,3127,2873,10/30,3126,0.613
+9,current,off,3,current-off-r3,91,64,287.667,2249,74.97,21.859,0,725,295.120,274.272,10,10,0,6000,6000,3141,2859,10,3141,0.991

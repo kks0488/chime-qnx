@@ -1,0 +1,72 @@
+# Chime
+
+A car's turn signal should keep its rhythm while the in-cabin assistant is busy generating a response. Chime puts cabin alerts behind a QNX device, `/dev/chime`, and lets the kernel carry a caller's urgency across the write. The demo runs both the alert service and a 15-million-parameter TinyStories model on the same QNX vCPU. Chime was built for the Automotive & Mobility category of the QNX Global Hackathon.
+
+## Listen
+
+[Clip A](chime_off.wav) · [Clip B](chime_on.wav). Which indicator keeps its rhythm?
+
+<details>
+<summary>Reveal the setting</summary>
+
+Clip A uses fixed server priority. In clip B the server inherits the caller's priority. Both clips start at the first scheduled beat, run for 10 seconds, and place a synthesized click at each completion timestamp recorded in QNX.
+
+</details>
+
+## Results
+
+Across 27 mixed-load trials, inheritance reduced heavy-load turn events over 20 ms from 260/273 to 1/273. With the server fixed high, all 273 heavy-load turns met the threshold and median model throughput fell 3.5% compared with inheritance. In the media flood trials, both modes met all 273 turn deadlines, while median model throughput was 75.17 tokens/s with inheritance and 55.00 tokens/s with the server fixed high. [Full measurement report](docs/results.md)
+
+## Demo video
+
+The 2:52 walkthrough shows Chime running on QNX 8.0. [QNX serial output](logs/v3/evidence/console_serial.txt)
+
+<!-- Add the public YouTube link here when available. -->
+
+### Listening-clip baseline
+
+QNX 8.0.0 on QEMU/KVM, one vCPU, 30 seconds per setting.
+
+| Priority inheritance | Beats | More than 20 ms late | Peak delay (ms) | Mean jitter (ms) | AI tokens/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| On | 91 | 0 | 2.279 | 0.012 | 72.63 |
+| Off | 91 | 61 | 287.020 | 76.754 | 72.77 |
+
+The model generates short stories in both runs with the same checkpoint, prompt, sampling seed and CPU budget. The client schedules a turn request every 333 ms. The 20 ms lateness threshold is the demo's deadline. Average jitter is the mean absolute error in the interval between consecutive completions.
+
+[Watch ON](watch_on.txt) · [Watch OFF](watch_off.txt) · [Raw traces](logs/) · [Timing of the most delayed beat](docs/results.md#listening-clip-baseline)
+
+## Why QNX
+
+The blinker runs at priority 30, inference runs at 20, and the alert service starts at 10. An `open()` and a synchronous `write()` reach the resource manager as QNX messages. With inheritance enabled, the kernel raises the receiver to the sender's priority while the service handles the alert. In the fixed-priority run, the medium-priority inference process can keep the low-priority service waiting even though the high-priority blinker is blocked on it. The priority in each handler invocation is recorded with the timing trace. [QNX channel reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/c/channelcreate.html) · [QNX write handler reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.getting_started/topic/s1_resmgr_io_write.html)
+
+| QNX interface | Where to look |
+| --- | --- |
+| `ChannelCreate()`, `_NTO_CHF_FIXED_PRIORITY`, and `dispatch_create_channel()` set up the message channel and dispatch layer. | [Alert manager](src/chime_mgr.c#L91) |
+| `resmgr_attach()` publishes the device. `resmgr_msgread()` reads each warning and `SchedGet()` samples the handler's priority. | [Alert manager](src/chime_mgr.c#L43) |
+| `MsgSendPulse()` submits a routine notification with its own priority. | [Timed client](src/blinker.c#L40) |
+
+The device accepts three commands of four bytes each. Write `turn`, `belt`, or `adas`. The runner exercises the seat-belt and driver-assistance commands and checks that an unknown command fails. Each warning uses about 2 ms of QNX thread CPU time. The measured endpoint is **simulated audio work complete**. The WAVs synthesize clicks from the recorded completion timestamps.
+
+Independent scheduling for alerts matters when warnings and infotainment share compute. At 50 km/h, a quarter-second delay is about 3.5 meters of travel. Vehicle integration would measure end-to-end latency to the speaker and set deadlines for each type of alert. [Automotive chime reference](https://source.android.com/docs/automotive/sdv/display-safety/chimes)
+
+## Build and run
+
+Use a Linux x86_64 host with [QNX SDP 8.0](https://www.qnx.com/developers/docs/8.0/), the QNX x86_64 toolchain (`qcc -Vgcc_ntox86_64`), `mkqnximage`, QEMU with KVM access, OpenSSH client tools, Bash, Python 3 and curl. Install the SDK through QNX Software Center. The default SDK path is `~/qnx800`. Set `QNX_SDP_DIR` if the SDK lives elsewhere.
+
+```bash
+./build.sh                       # Cross-compile the four QNX programs into .build/
+./run_demo.sh                    # Reproduce the two trials used for the listening clips
+./run_demo.sh --trial on current  # Run one mixed-load trial
+./run_demo.sh --matrix           # Run all 27 mixed-load trials
+./run_demo.sh --scene            # Run the three-warning overlap
+./run_demo.sh --flood            # Run all nine low-priority media flood trials
+```
+
+The first run fetches approximately 61 MB for model weights and the matching tokenizer. The runner uses a fresh guest with one x86_64 vCPU and 2 GiB of RAM. SSH is forwarded to a temporary loopback port. Each watch line shows how many turn events arrived since the previous update, how many have arrived overall, how many exceeded 20 ms, the maximum latency, and cumulative generation speed. The two-trial run writes `baseline-results.md` and regenerates the listening clips from its traces. Re-running preserves earlier output in a local backup directory.
+
+[Codelab: Hear priority inversion on QNX 8.0 in QEMU](docs/codelab.md)
+
+## License
+
+Chime uses [Apache 2.0](LICENSE). The bundled inference code and the separately downloaded model are documented in [third-party notices](THIRD_PARTY.md).
