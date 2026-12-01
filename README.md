@@ -9,7 +9,7 @@ A car's turn signal should keep its rhythm while the in-cabin assistant is busy 
 <details>
 <summary>Reveal the setting</summary>
 
-Clip A uses fixed server priority. In clip B the server inherits the caller's priority. Both clips start at the first scheduled beat, run for 10 seconds, and place a synthesized click at each completion timestamp recorded in QNX.
+Clip A uses fixed low (priority 10). In clip B the server inherits the caller's priority. Both clips start at the first scheduled beat, run for 10 seconds, and place a synthesized click at each completion timestamp recorded in QNX.
 
 </details>
 
@@ -31,6 +31,8 @@ QNX 8.0.0 on QEMU/KVM, one vCPU, 30 seconds per setting.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | On | 91 | 0 | 2.279 | 0.012 | 72.63 |
 | Off | 91 | 61 | 287.020 | 76.754 | 72.77 |
+
+The fixed-low listening trial had 61/91 late beats. The light-load matrix totaled 61/273 late beats across three separate fixed-low trials.
 
 The model generates short stories in both runs with the same checkpoint, prompt, sampling seed and CPU budget. The client schedules a turn request every 333 ms. The 20 ms lateness threshold is the demo's deadline. Average jitter is the mean absolute error in the interval between consecutive completions.
 

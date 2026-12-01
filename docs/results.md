@@ -12,7 +12,7 @@ In each heavy fixed-high run, 75 of 77 inference windows reached the wall-clock 
 
 ## Mixed-load results
 
-Each trial schedules 91 turn beats at 333 ms intervals and 725 routine notifications at 40 ms intervals during a 30-second inference interval. Routine latency runs from scheduled release to completion. The 95th percentile is the 689th shortest of the 725 routine latencies. Throughput is generated tokens divided by 30 seconds. The low-priority watcher displays a running rate using its own elapsed time and can fall behind under sustained load.
+Each trial schedules 91 turn beats at 333 ms intervals and 725 routine notifications at 40 ms intervals during a 30-second inference interval. The notification schedule fixes the count at 725, starting 17 ms after the first scheduled beat and ending at 28.977 s (17 ms + 724 × 40 ms). Routine latency runs from scheduled release to completion. The 95th percentile is the 689th shortest of the 725 routine latencies. Throughput is generated tokens divided by 30 seconds. The low-priority watcher displays a running rate using its own elapsed time and can fall behind under sustained load.
 
 | Load | Server | Run | Turns >20 ms | Max turn (ms) | Model tok/s | Routine p95 (ms) | Routine max (ms) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -107,7 +107,7 @@ The [codelab session](../logs/v3/evidence/codelab.txt) records the two extra wri
 
 With the media load, inheritance and the fixed-high server both finished all 273 turns within 20 ms. Their worst turn delays were 4.999 ms and 6.950 ms. Median model throughput was 75.17 tokens/s with inheritance and 55.00 tokens/s with fixed high, a 36.7% advantage for inheritance in this benchmark. At the same model load in v3, before adding media traffic, those medians were 76.00 and 76.47 tokens/s.
 
-With the server fixed at priority 10, the model generated a median of 74.90 tokens/s and 191 of 273 turns took longer than 20 ms.
+With the server fixed at priority 10, the model generated a median of 74.90 tokens/s and 191 of 273 turns took longer than 20 ms. Fixed low completed 3,122–3,141 of 6,000 media requests within each 30-second trial.
 
 Inheritance completed 3,125–3,136 of 6,000 media requests within each 30-second trial. Fixed high completed all 6,000 in all three runs and also gave routine alerts a lower p95, 2.867 ms versus 272.790 ms with inheritance, using the median of the three per-run p95 values. The handler entered at priority 10 for 9,385 of 9,388 in-window media completions with inheritance. Under fixed high, all 18,000 entered at priority 30.
 
