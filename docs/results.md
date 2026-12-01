@@ -141,7 +141,7 @@ In the table, turn counts add up three runs and max turn is the largest of the t
 | Heavy | Fixed low | 0/273 | 4.473 | 104.50 | 2.399 | 0 |
 | Heavy | Fixed high | 0/273 | 4.502 | 104.50 | 2.401 | 0 |
 
-No trial had a beat over 20 ms. Across settings, median throughput at each load was within 1.1%. Single runs varied more than the medians did: light runs produced 24.23–25.90 tokens/s and heavy runs 101.33–104.60 tokens/s. The worst routine delay in any trial was 4.465 ms. With one vCPU, the worst heavy-load routine delay with inheritance was 25.600 seconds. The turn handler entered at 30 with inheritance on and fixed high, and at 10 with fixed low. With inheritance, routine handler entries show priorities 15, 30 and 31, and `routine_boosted` is 2–3 per run.
+No trial had a beat over 20 ms. Across settings, median throughput at each load differed by at most 0.82%. Single runs varied more than the medians did: light runs produced 24.23–25.90 tokens/s and heavy runs 101.33–104.60 tokens/s. The worst routine delay in any trial was 4.465 ms. With one vCPU, the worst heavy-load routine delay with inheritance was 25.600 seconds. The turn handler entered at 30 with inheritance on and fixed high, and at 10 with fixed low. With inheritance, routine handler entries show priorities 15, 30 and 31, and `routine_boosted` is 2–3 per run.
 
 ```bash
 ./run_demo.sh --matrix --cpus 2
@@ -160,7 +160,7 @@ On one vCPU, the model (priority 20) answers 12 requests per trial. Every prompt
 
 `ttft_median_ms` is the median time to first token over one run's 12 requests. The table reports the mean of the three per-run medians. Turn counts add up three runs (273 beats), and max turn is the largest of the three. Full reply (`response_median_ms`), prefill CPU (`prefill_cpu_median_ms`) and routine p95 are medians of the three per-run values.
 
-| Prompt | Server | Turns >20 ms | Max turn (ms) | Median first token (ms) | Full reply (ms) | Prefill CPU (ms) | Routine p95 (ms) | Media served by 30 s |
+| Prompt | Server | Turns >20 ms | Max turn (ms) | First token, mean of per-run medians (ms) | Full reply (ms) | Prefill CPU (ms) | Routine p95 (ms) | Media served by 30 s |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Short | Fixed low | 26/273 | 269.495 | 80.7 | 269.188 | 79.447 | 189.218 | 6,000 of 6,000 per run |
 | Short | Inheritance on | 0/273 | 5.347 | 81.2 | 272.986 | 79.287 | 188.530 | 6,000 of 6,000 per run |

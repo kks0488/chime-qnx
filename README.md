@@ -15,7 +15,7 @@ Clip A uses fixed low (priority 10). In clip B the server inherits the caller's 
 
 ## Results
 
-On one shared QNX vCPU, inheritance kept the turn signal on time while the assistant's first reply stayed within 2.3 ms of the unprotected setting. With a 92-token prompt, the first token took 743.3 ms (mean of per-run medians) with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
+On one shared QNX vCPU, inheritance cut late turn beats from 100 to 1 of 273 with long prompts, while the assistant's first token stayed within 2.3 ms of the unprotected setting. With a 92-token prompt, the first token took 743.3 ms (mean of per-run medians) with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
 
 All rows use one vCPU. Turn counts add up three runs. First-token values average three per-run medians. Throughput is the median of three runs.
 
@@ -25,11 +25,20 @@ All rows use one vCPU. Turn counts add up three runs. First-token values average
 | Inheritance on | 1/273 | 0 / 1 of 273 | 81.2 / 743.3 ms | 75.17 tokens/s | 3,125–3,136 / 6,000 of 6,000 | 188.530 / 853.666 ms |
 | Fixed high | 0/273 | 0 / 0 of 273 | 151.7 / 1,369.8 ms | 55.00 tokens/s | 6,000 / 6,000 of 6,000 | 2.140 / 2.619 ms |
 
-On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput was within 1.1% across settings. We repeated only the mixed-load matrix on two vCPUs; the media flood and first-token trials ran on one vCPU. [Full measurement report](docs/results.md)
+On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput at each load differed by at most 0.82% across settings. We repeated only the mixed-load matrix on two vCPUs; the media flood and first-token trials ran on one vCPU. [Full measurement report](docs/results.md)
+
+### Which setting to pick
+
+| Situation | Setting | Evidence from the recorded runs |
+| --- | --- | --- |
+| Alerts and the assistant share one core | Inheritance | 1 of 273 turn beats late, first token 743.3 ms against 1,369.8 ms at fixed high |
+| Low-priority media must all finish within 30 s | Fixed high | 6,000 of 6,000 media requests served, against 3,125–3,136 with inheritance |
+| Routine notifications need short delays | Fixed high | routine p95 2.619 ms, against 853.666 ms with inheritance |
+| A spare core is available | Any | two vCPUs, mixed load: 0 of 273 beats late in every setting |
 
 ## Demo video
 
-The 2:52 walkthrough shows Chime running on QNX 8.0. [QNX serial output](logs/v3/evidence/console_serial.txt)
+The walkthrough shows Chime running on QNX 8.0. [QNX serial output](logs/v3/evidence/console_serial.txt)
 
 [Watch the walkthrough on YouTube](https://youtu.be/7o9TSUBZ1DM)
 
