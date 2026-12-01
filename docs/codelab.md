@@ -46,7 +46,7 @@ Open [clip A](../chime_off.wav) and [clip B](../chime_on.wav). Both share the sa
 
 Open [the measurement report](results.md#listening-clip-baseline) and find the worst beat. `sent_ns` is recorded just before opening the device, `served_ns` at **simulated audio work complete**, and `replied_ns` after the client's `write()` returns. Timestamps come from the guest monotonic clock.
 
-Compare the [ON device trace](../logs/telemetry/on.device.csv) and [OFF device trace](../logs/telemetry/off.device.csv). The first two entries show the seat-belt and driver-assistance checks. The turn entries record the priority at handler entry. The channel flag in [the manager](../src/chime_mgr.c#L91) lets you repeat the comparison with identical scheduling inputs.
+Compare the [ON device trace](../logs/telemetry/on.device.csv) and [OFF device trace](../logs/telemetry/off.device.csv). The first two entries show the seat-belt and driver-assistance checks. The turn entries record the priority at handler entry. The channel flag in [the manager](../src/chime_mgr.c#L100-L140) lets you repeat the comparison with identical scheduling inputs.
 
 The model runs at priority 20 and the blinker at 30. A fixed channel leaves the alert handler at 10 while the blinker waits for its reply. Inheritance lets the handler run at 30, finish the alert work, and return control to the blinker. This is an instance of priority inversion, the scheduling failure also associated with the 1997 Mars Pathfinder resets. [NASA's account](https://sma.nasa.gov/docs/default-source/safety-messages/safetymessage-2012-02-06-criticalsoftware.pdf)
 

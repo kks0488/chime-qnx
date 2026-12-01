@@ -15,15 +15,15 @@ Clip A uses fixed low (priority 10). In clip B the server inherits the caller's 
 
 ## Results
 
-On one shared QNX vCPU, inheritance kept the turn signal on time without slowing the assistant's first reply. With a 92-token prompt, the median first token took 743.3 ms with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
+On one shared QNX vCPU, inheritance kept the turn signal on time while the assistant's first reply stayed within 2.3 ms of the unprotected setting. With a 92-token prompt, the median first token took 743.3 ms with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
 
 All rows use one vCPU. Turn counts add up three runs. First-token values average three per-run medians. Throughput is the median of three runs.
 
-| Server setting | Turns over 20 ms, heavy load | Turns over 20 ms, first-token runs (short / long) | Median first token (short / long) | Model throughput, media flood | Media served by 30 s per run (flood / first-token) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Fixed low | 260/273 | 26 / 100 of 273 | 80.7 / 741.0 ms | 74.90 tokens/s | 3,122–3,141 / 6,000 of 6,000 |
-| Inheritance on | 1/273 | 0 / 1 of 273 | 81.2 / 743.3 ms | 75.17 tokens/s | 3,125–3,136 / 6,000 of 6,000 |
-| Fixed high | 0/273 | 0 / 0 of 273 | 151.7 / 1,369.8 ms | 55.00 tokens/s | 6,000 / 6,000 of 6,000 |
+| Server setting | Turns over 20 ms, heavy load | Turns over 20 ms, first-token runs (short / long) | Median first token (short / long) | Model throughput, media flood | Media served by 30 s per run (flood / first-token) | Routine p95, first-token runs (short / long) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed low | 260/273 | 26 / 100 of 273 | 80.7 / 741.0 ms | 74.90 tokens/s | 3,122–3,141 / 6,000 of 6,000 | 189.218 / 852.668 ms |
+| Inheritance on | 1/273 | 0 / 1 of 273 | 81.2 / 743.3 ms | 75.17 tokens/s | 3,125–3,136 / 6,000 of 6,000 | 188.530 / 853.666 ms |
+| Fixed high | 0/273 | 0 / 0 of 273 | 151.7 / 1,369.8 ms | 55.00 tokens/s | 6,000 / 6,000 of 6,000 | 2.140 / 2.619 ms |
 
 On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput was within 1.1% across settings. The trade-off appears only when the alert service and the model share a CPU. [Full measurement report](docs/results.md)
 
@@ -38,7 +38,7 @@ The 2:52 walkthrough shows Chime running on QNX 8.0. [QNX serial output](logs/v3
 QNX 8.0.0 on QEMU/KVM, one vCPU, 30 seconds per setting.
 
 | Priority inheritance | Beats | More than 20 ms late | Peak delay (ms) | Mean jitter (ms) | AI tokens/s |
-| --- | ---: | ---: | ---: | ---: | ---: |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | On | 91 | 0 | 2.279 | 0.012 | 72.63 |
 | Off | 91 | 61 | 287.020 | 76.754 | 72.77 |
 
@@ -73,6 +73,8 @@ Use a Linux x86_64 host with [QNX SDP 8.0](https://www.qnx.com/developers/docs/8
 ./run_demo.sh --matrix           # Run all 27 mixed-load trials
 ./run_demo.sh --scene            # Run the three-warning overlap
 ./run_demo.sh --flood            # Run all nine low-priority media flood trials
+./run_demo.sh --matrix --cpus 2  # Repeat the 27 trials on two vCPUs
+./run_demo.sh --ttft             # Time the first token under overlapping alerts
 ```
 
 The first run fetches approximately 61 MB for model weights and the matching tokenizer. The runner uses a fresh guest with one x86_64 vCPU and 2 GiB of RAM. SSH is forwarded to a temporary loopback port. Each watch line shows how many turn events arrived since the previous update, how many have arrived overall, how many exceeded 20 ms, the maximum latency, and cumulative generation speed. The two-trial run writes `baseline-results.md` and regenerates the listening clips from its traces. Re-running preserves earlier output in a local backup directory.

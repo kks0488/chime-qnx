@@ -169,7 +169,7 @@ On one vCPU, the model (priority 20) answers 12 requests per trial. Every prompt
 | Long | Inheritance on | 1/273 | 78.426 | 743.3 | 938.083 | 732.293 | 853.666 | 6,000 of 6,000 per run |
 | Long | Fixed high | 0/273 | 6.757 | 1,369.8 | 1,725.399 | 733.087 | 2.619 | 6,000 of 6,000 per run |
 
-Inheritance's first token was as fast as fixed low's, and it missed 0 and 1 of 273 beats where fixed low missed 26 and 100. Fixed high missed no beats, but its first token took about 1.85x as long. Prefill CPU time was nearly the same in every setting. The extra first-token wait at fixed high therefore came from waiting, not from extra prefill work: the server ran media and routine work at 30, above the model at 20. Inheritance paid in routine delay. Its routine p95 was 188.530 ms and 853.666 ms, against 2.140 ms and 2.619 ms at fixed high. With inheritance, `media_expected_priority_by_30s` is 5,971 (short) and 5,980 (long). It is 6,000 for both fixed settings.
+Inheritance's first token was as fast as fixed low's, and it missed 0 and 1 of 273 beats where fixed low missed 26 and 100. Fixed high missed no beats, but its first token took 1.84x (long prompt) to 1.87x (short prompt) as long as with inheritance. Prefill CPU time was nearly the same in every setting. The extra first-token wait at fixed high therefore came from waiting, not from extra prefill work: the server ran media and routine work at 30, above the model at 20. Inheritance paid in routine delay. Its routine p95 was 188.530 ms and 853.666 ms, against 2.140 ms and 2.619 ms at fixed high. With inheritance, `media_expected_priority_by_30s` is 5,971 (short) and 5,980 (long). It is 6,000 for both fixed settings.
 
 ```bash
 ./run_demo.sh --ttft
