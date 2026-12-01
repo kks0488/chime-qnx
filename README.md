@@ -15,17 +15,17 @@ Clip A uses fixed low (priority 10). In clip B the server inherits the caller's 
 
 ## Results
 
-On one shared QNX vCPU, inheritance kept the turn signal on time while the assistant's first reply stayed within 2.3 ms of the unprotected setting. With a 92-token prompt, the median first token took 743.3 ms with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
+On one shared QNX vCPU, inheritance kept the turn signal on time while the assistant's first reply stayed within 2.3 ms of the unprotected setting. With a 92-token prompt, the first token took 743.3 ms (mean of per-run medians) with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
 
 All rows use one vCPU. Turn counts add up three runs. First-token values average three per-run medians. Throughput is the median of three runs.
 
-| Server setting | Turns over 20 ms, heavy load | Turns over 20 ms, first-token runs (short / long) | Median first token (short / long) | Model throughput, media flood | Media served by 30 s per run (flood / first-token) | Routine p95, first-token runs (short / long) |
+| Server setting | Turns over 20 ms, heavy load | Turns over 20 ms, first-token runs (short / long) | First token, mean of per-run medians (short / long) | Model throughput, media flood | Media served by 30 s per run (flood / first-token) | Routine p95, first-token runs (short / long) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Fixed low | 260/273 | 26 / 100 of 273 | 80.7 / 741.0 ms | 74.90 tokens/s | 3,122–3,141 / 6,000 of 6,000 | 189.218 / 852.668 ms |
 | Inheritance on | 1/273 | 0 / 1 of 273 | 81.2 / 743.3 ms | 75.17 tokens/s | 3,125–3,136 / 6,000 of 6,000 | 188.530 / 853.666 ms |
 | Fixed high | 0/273 | 0 / 0 of 273 | 151.7 / 1,369.8 ms | 55.00 tokens/s | 6,000 / 6,000 of 6,000 | 2.140 / 2.619 ms |
 
-On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput was within 1.1% across settings. The trade-off appears only when the alert service and the model share a CPU. [Full measurement report](docs/results.md)
+On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput was within 1.1% across settings. We repeated only the mixed-load matrix on two vCPUs; the media flood and first-token trials ran on one vCPU. [Full measurement report](docs/results.md)
 
 ## Demo video
 
