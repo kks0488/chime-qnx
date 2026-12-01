@@ -5,16 +5,44 @@ project=$PWD
 sdp=${QNX_SDP_DIR:-"$HOME/qnx800"}
 
 action=${1:-legacy}
+cpus=1
+trial_mode=
+trial_load=
 case "$action:$#" in
-    legacy:0|--matrix:1|--flood:1|--scene:1|--shell:1|--console:1) ;;
-    --trial:3)
+    legacy:0|--flood:1|--ttft:1|--scene:1|--shell:1|--console:1) ;;
+    --matrix:1) ;;
+    --matrix:3)
+        if [[ $2 != --cpus || ( $3 != 1 && $3 != 2 ) ]]; then
+            printf 'Use --matrix [--cpus 1|2].\n' >&2
+            exit 2
+        fi
+        cpus=$3
+        ;;
+    --trial:3|--trial:5)
         case "$2:$3" in
             on:light|on:current|on:heavy|off:light|off:current|off:heavy|high:light|high:current|high:heavy) ;;
-            *) printf 'Use --trial on|off|high light|current|heavy.\n' >&2; exit 2 ;;
+            *) printf 'Use --trial on|off|high light|current|heavy [--cpus 1|2].\n' >&2; exit 2 ;;
         esac
+        if (( $# == 5 )); then
+            if [[ $4 != --cpus || ( $5 != 1 && $5 != 2 ) ]]; then
+                printf 'Use --trial on|off|high light|current|heavy [--cpus 1|2].\n' >&2
+                exit 2
+            fi
+            cpus=$5
+        fi
+        trial_mode=$2
+        trial_load=$3
+        ;;
+    --ttft-trial:3)
+        case "$2:$3" in
+            on:short|on:long|off:short|off:long|high:short|high:long) ;;
+            *) printf 'Use --ttft-trial on|off|high short|long.\n' >&2; exit 2 ;;
+        esac
+        trial_mode=$2
+        trial_load=$3
         ;;
     *)
-        printf 'Usage: %s [--matrix | --flood | --trial MODE LOAD | --scene | --shell | --console]\n' "$0" >&2
+        printf 'Usage: %s [--matrix [--cpus 1|2] | --flood | --ttft | --trial MODE LOAD [--cpus 1|2] | --ttft-trial MODE PROMPT | --scene | --shell | --console]\n' "$0" >&2
         exit 2
         ;;
 esac
@@ -60,13 +88,13 @@ mkdir -p "$work/vm" "$work/logs/telemetry"
 ssh-keygen -q -t ed25519 -N '' -f "$work/identity"
 (
     cd "$work/vm"
-    mkqnximage --noprompt --type=qemu --arch=x86_64 --boot-mode=qemu --cpu=1 \
+    mkqnximage --noprompt --type=qemu --arch=x86_64 --boot-mode=qemu --cpu="$cpus" \
         --ram=2G --data-size=128 \
         --hostname=chime-qnx --ip=10.0.2.15 --ssh-ident="$work/identity.pub"
 )
 
 port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-qemu-system-x86_64 -accel kvm -cpu host -smp 1 -m 2G -display none -monitor none \
+qemu-system-x86_64 -accel kvm -cpu host -smp "$cpus" -m 2G -display none -monitor none \
     -serial "file:$work/console.log" -kernel "$work/vm/output/ifs.bin" \
     -drive "file=$work/vm/output/disk-qemu.vmdk,format=vmdk,if=ide" \
     -netdev "user,id=net0,restrict=on,hostfwd=tcp:127.0.0.1:$port-10.0.2.15:22" \
@@ -107,6 +135,12 @@ if ! grep -Eq '^QNX[[:space:]]+[^[:space:]]+[[:space:]]+8\.0(\.[0-9]+)?[[:space:
     exit 1
 fi
 cat "$work/logs/guest.txt"
+"${ssh_guest[@]}" -n "pidin info" >"$work/logs/pidin_info.txt"
+if (( cpus == 2 )) && ! grep -Fq 'Processor2:' "$work/logs/pidin_info.txt"; then
+    printf 'Guest pidin info did not report Processor2.\n' >&2
+    cat "$work/logs/pidin_info.txt" >&2
+    exit 1
+fi
 
 guest=/tmp/chime-demo
 "${ssh_guest[@]}" -n "mkdir $guest"
@@ -124,20 +158,29 @@ read_guest_file() {
 
 collect_trial() {
     local mode=$1 load=$2 trial=$3 console=${4:-no}
-    local results="$work/logs/v3" flood=
+    local results="$work/logs/v3" extra_args=
     local -a files=(device.csv ai.csv routine_sent.csv routine_served.csv stories.txt invalid.log)
-    if [[ $action == --flood ]]; then
+    if [[ $action == --matrix && $cpus -eq 2 ]]; then
+        results="$work/logs/v5"
+        extra_args=" '' 2"
+    elif [[ $action == --trial && $cpus -eq 2 ]]; then
+        extra_args=" '' 2"
+    elif [[ $action == --flood ]]; then
         results="$work/logs/v4"
-        flood=' --flood'
+        extra_args=' --flood'
         files+=(media_sent.csv media_served.csv)
+    elif [[ $action == --ttft || $action == --ttft-trial ]]; then
+        results="$work/logs/v6"
+        extra_args=' --ttft'
+        files+=(ttft.csv media_sent.csv media_served.csv)
     fi
     local traces="$results/traces/$trial"
     mkdir -p "$traces"
-    printf '\nMeasuring %s (%s, %s)\n' "$trial" "$mode" "$load"
+    printf '\nMeasuring %s (%s, %s, %d vCPU)\n' "$trial" "$mode" "$load" "$cpus"
     if [[ $console == yes ]]; then
         timeout 65 "${ssh_guest[@]}" "sh $guest/guest_demo.sh $mode $load $trial >/dev/ser1 2>&1"
     else
-        timeout 65 "${ssh_guest[@]}" "sh $guest/guest_demo.sh $mode $load $trial$flood" | tee "$traces/watch.txt"
+        timeout 65 "${ssh_guest[@]}" "sh $guest/guest_demo.sh $mode $load $trial$extra_args" | tee "$traces/watch.txt"
     fi
     read_guest_file "$trial/beats.csv" "$results/$trial.csv"
     for name in "${files[@]}"; do
@@ -159,8 +202,8 @@ collect_scene() {
 }
 
 case "$action" in
---trial)
-    collect_trial "$2" "$3" "$3-$2-r1"
+--trial|--ttft-trial)
+    collect_trial "$trial_mode" "$trial_load" "$trial_load-$trial_mode-r1"
     exit 0
     ;;
 --scene)
@@ -210,12 +253,52 @@ case "$action" in
     printf 'Validated flood trials saved to %s/logs/v4\n' "$project"
     exit 0
     ;;
+--ttft)
+    prompts=(short long)
+    modes=(on off high)
+    results="$work/logs/v6"
+    mkdir -p "$results"
+    cp -- "$work/logs/guest.txt" "$results/guest.txt"
+    printf 'order,prompt,mode,repeat,trial\n' >"$results/run_order.csv"
+    order=0
+    for ((repeat=1; repeat<=3; ++repeat)); do
+        for ((i=0; i<2; ++i)); do
+            for ((j=0; j<3; ++j)); do
+                prompt=${prompts[(i+repeat-1)%2]}
+                mode=${modes[(i+j+repeat-1)%3]}
+                trial="$prompt-$mode-r$repeat"
+                order=$((order + 1))
+                printf '%d,%s,%s,%d,%s\n' "$order" "$prompt" "$mode" "$repeat" "$trial" >>"$results/run_order.csv"
+                collect_trial "$mode" "$prompt" "$trial"
+            done
+        done
+    done
+    python3 -I scripts/analyze.py --ttft "$results" >"$results/summary.csv"
+    staged=$(mktemp -d logs/.v6.XXXXXX)
+    cp -R -- "$results/." "$staged/"
+    if [[ -e logs/v6 ]]; then
+        backup=$(mktemp -d "$project/.before.XXXXXX")
+        mv -T -- logs/v6 "$backup/v6"
+        printf 'Previous results preserved in %s/v6\n' "$backup"
+    fi
+    mv -T -- "$staged" logs/v6
+    printf 'Validated first-token trials saved to %s/logs/v6\n' "$project"
+    exit 0
+    ;;
 --matrix)
     loads=(light current heavy)
     modes=(on off high)
-    mkdir -p "$work/logs/v3"
-    cp -- "$work/logs/guest.txt" "$work/logs/v3/guest.txt"
-    printf 'order,load,mode,repeat,trial\n' >"$work/logs/v3/run_order.csv"
+    target_slot=v3
+    if (( cpus == 2 )); then
+        target_slot=v5
+    fi
+    results="$work/logs/$target_slot"
+    mkdir -p "$results"
+    cp -- "$work/logs/guest.txt" "$results/guest.txt"
+    if (( cpus == 2 )); then
+        cp -- "$work/logs/pidin_info.txt" "$results/pidin_info.txt"
+    fi
+    printf 'order,load,mode,repeat,trial\n' >"$results/run_order.csv"
     order=0
     for ((repeat=1; repeat<=3; ++repeat)); do
         for ((i=0; i<3; ++i)); do
@@ -224,24 +307,24 @@ case "$action" in
                 mode=${modes[(j+repeat-1)%3]}
                 trial="$load-$mode-r$repeat"
                 order=$((order + 1))
-                printf '%d,%s,%s,%d,%s\n' "$order" "$load" "$mode" "$repeat" "$trial" >>"$work/logs/v3/run_order.csv"
+                printf '%d,%s,%s,%d,%s\n' "$order" "$load" "$mode" "$repeat" "$trial" >>"$results/run_order.csv"
                 collect_trial "$mode" "$load" "$trial"
             done
         done
     done
-    python3 -I scripts/analyze.py --matrix "$work/logs/v3" >"$work/logs/v3/summary.csv"
-    staged=$(mktemp -d logs/.v3.XXXXXX)
-    cp -R -- "$work/logs/v3/." "$staged/"
-    if [[ -d logs/v3/evidence ]]; then
+    python3 -I scripts/analyze.py --matrix "$results" >"$results/summary.csv"
+    staged=$(mktemp -d "logs/.$target_slot.XXXXXX")
+    cp -R -- "$results/." "$staged/"
+    if [[ $target_slot == v3 && -d logs/v3/evidence ]]; then
         cp -R -- logs/v3/evidence "$staged/"
     fi
-    if [[ -e logs/v3 ]]; then
+    if [[ -e "logs/$target_slot" ]]; then
         backup=$(mktemp -d "$project/.before.XXXXXX")
-        mv -T -- logs/v3 "$backup/v3"
-        printf 'Previous results preserved in %s/v3\n' "$backup"
+        mv -T -- "logs/$target_slot" "$backup/$target_slot"
+        printf 'Previous results preserved in %s/%s\n' "$backup" "$target_slot"
     fi
-    mv -T -- "$staged" logs/v3
-    printf 'Validated matrix saved to %s/logs/v3\n' "$project"
+    mv -T -- "$staged" "logs/$target_slot"
+    printf 'Validated matrix saved to %s/logs/%s\n' "$project" "$target_slot"
     exit 0
     ;;
 esac

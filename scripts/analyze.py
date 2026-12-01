@@ -420,12 +420,172 @@ def check_scene(directory):
     return 0
 
 
+PROMPT_TOKENS = {"short": 10, "long": 92}
+TTFT_REQUESTS = 12
+TTFT_LEAD_NS = 50_000_000
+TTFT_PERIOD_NS = 2_400_000_000
+TTFT_REPLY_TOKENS = 24
+
+
+def ttft_trial(directory, run):
+    trial = run["trial"]
+    mode, prompt = run["mode"], run["prompt"]
+    path = directory / f"{trial}.csv"
+    traces = directory / "traces" / trial
+    beats = read_beats(path)
+    epoch = beats[0]["target_ns"]
+    _, late, worst, *_ = stats(beats)
+    devices = read_fields(traces / "device.csv", "pid,command,started_ns,served_ns,priority")
+    if [row["command"] for row in devices] != ["belt", "adas"] + ["turn"] * len(beats):
+        raise ValueError(f"{trial}: missing device writes")
+    if "Invalid argument" not in (traces / "invalid.log").read_text():
+        raise ValueError(f"{trial}: unknown command did not return EINVAL")
+    turn_priorities = set()
+    for device, beat in zip(devices[2:], beats):
+        priority = int(device["priority"])
+        turn_priorities.add(priority)
+        if not (beat["sent_ns"] <= int(device["started_ns"]) <=
+                int(device["served_ns"]) == beat["served_ns"]
+                and (priority == TURN_PRIORITIES[mode] or (mode == "on" and priority == 31))):
+            raise ValueError(f"{trial}: inconsistent turn work or priority at beat {beat['beat']}")
+
+    _, routine, _ = notification_metrics(
+        traces, "routine", mode, epoch + 17_000_000, 40_000_000, 725,
+    )
+    if routine[-1][0] > epoch + TRIAL_NS + ROUTINE_DRAIN_NS:
+        raise ValueError(f"{trial}: routine notification exceeded drain limit")
+    routine_delays = [delay for _, delay in routine]
+
+    sent, served, media_priorities = notification_metrics(
+        traces, "media", mode, epoch, MEDIA_PERIOD_NS, TRIAL_NS // MEDIA_PERIOD_NS,
+    )
+    end_ns = epoch + TRIAL_NS
+    media_completed = sum(finished <= end_ns for finished, _ in served)
+
+    ai_rows = read_fields(traces / "ai.csv", "window,finished_ns,cpu_ns,tokens,forwards")
+    ttft_rows = read_fields(
+        traces / "ttft.csv",
+        "request,prompt_tokens,reply_tokens,scheduled_ns,started_ns,"
+        "first_token_ns,finished_ns,prefill_cpu_ns,total_cpu_ns,ttft_ms,total_ms",
+    )
+    if len(ai_rows) != TTFT_REQUESTS or len(ttft_rows) != TTFT_REQUESTS:
+        raise ValueError(f"{trial}: expected {TTFT_REQUESTS} request rows")
+
+    expected_prompt_tokens = PROMPT_TOKENS[prompt]
+    forwards_per_req = expected_prompt_tokens + TTFT_REPLY_TOKENS - 1
+    last_finished = 0
+    ttfts = []
+    totals = []
+    prefill_cpus = []
+    for seq, (ai_row, row) in enumerate(zip(ai_rows, ttft_rows), 1):
+        req = int(row["request"])
+        prompt_tok = int(row["prompt_tokens"])
+        reply_tok = int(row["reply_tokens"])
+        scheduled = int(row["scheduled_ns"])
+        started = int(row["started_ns"])
+        first_token = int(row["first_token_ns"])
+        finished = int(row["finished_ns"])
+        prefill_cpu = int(row["prefill_cpu_ns"])
+        total_cpu = int(row["total_cpu_ns"])
+        ttft_ms = float(row["ttft_ms"])
+        total_ms = float(row["total_ms"])
+        expected_sched = epoch + TTFT_LEAD_NS + (seq - 1) * TTFT_PERIOD_NS
+        if not (req == seq and prompt_tok == expected_prompt_tokens
+                and reply_tok == TTFT_REPLY_TOKENS and scheduled == expected_sched
+                and max(scheduled, last_finished) <= started < first_token < finished <= end_ns
+                and 0 < prefill_cpu < total_cpu
+                and started + prefill_cpu <= first_token
+                and started + total_cpu <= finished
+                and math.isclose(ttft_ms, (first_token - scheduled) / 1e6, abs_tol=0.00000051, rel_tol=0)
+                and math.isclose(total_ms, (finished - scheduled) / 1e6, abs_tol=0.00000051, rel_tol=0)
+                and int(ai_row["window"]) == seq
+                and int(ai_row["finished_ns"]) == finished
+                and int(ai_row["cpu_ns"]) == total_cpu
+                and int(ai_row["tokens"]) == seq * TTFT_REPLY_TOKENS
+                and int(ai_row["forwards"]) == seq * forwards_per_req):
+            raise ValueError(f"{trial}: invalid first-token request {seq}")
+        last_finished = finished
+        ttfts.append((first_token - scheduled) / 1e6)
+        totals.append((finished - scheduled) / 1e6)
+        prefill_cpus.append(prefill_cpu / 1e6)
+
+    story_text = (traces / "stories.txt").read_text()
+    if not story_text.strip():
+        raise ValueError(f"{trial}: missing generated responses")
+    check_watch(traces / "watch.txt", mode, (len(beats), late, worst))
+    p95_idx = (len(ttfts) * 95 + 99) // 100 - 1
+    routine_p95_idx = (len(routine_delays) * 95 + 99) // 100 - 1
+    row_out = [
+        *run.values(), len(beats), late, f"{worst:.3f}",
+        TTFT_REQUESTS, expected_prompt_tokens, TTFT_REQUESTS * TTFT_REPLY_TOKENS,
+        f"{statistics.median(ttfts):.3f}", f"{sorted(ttfts)[p95_idx]:.3f}", f"{max(ttfts):.3f}",
+        f"{statistics.median(prefill_cpus):.3f}",
+        f"{statistics.median(totals):.3f}", f"{max(totals):.3f}",
+        f"{sorted(routine_delays)[routine_p95_idx] / 1e6:.3f}", f"{max(routine_delays) / 1e6:.3f}",
+        len(sent), media_completed,
+        "/".join(map(str, sorted(turn_priorities))),
+        "/".join(map(str, sorted(set(media_priorities)))),
+        media_priorities[:media_completed].count(MEDIA_PRIORITIES[mode]),
+    ]
+    return row_out, story_text
+
+
+def ttft_report(directory, output, output_format="csv"):
+    uname = (directory / "guest.txt").read_text().strip()
+    if not re.fullmatch(r"QNX\s+\S+\s+8\.0(?:\.\d+)?\s+[^\n]+", uname):
+        raise ValueError("expected uname -a from QNX 8.0")
+    index = "order,prompt,mode,repeat,trial"
+    runs = read_fields(directory / "run_order.csv", index)
+    expected = {f"{prompt}-{mode}-r{repeat}" for prompt in PROMPT_TOKENS
+                for mode in TURN_PRIORITIES for repeat in range(1, 4)}
+    if len(runs) != len(expected) or {run["trial"] for run in runs} != expected:
+        raise ValueError("expected exactly three trials per prompt length and mode")
+    for seq, row in enumerate(runs, 1):
+        if int(row["order"]) != seq or row["trial"] != f'{row["prompt"]}-{row["mode"]}-r{row["repeat"]}':
+            raise ValueError("run order does not match trial labels")
+    evaluated = [ttft_trial(directory, run) for run in runs]
+    stories_by_prompt = {}
+    for run, (_, story_text) in zip(runs, evaluated):
+        prompt = run["prompt"]
+        if prompt in stories_by_prompt and stories_by_prompt[prompt] != story_text:
+            raise ValueError(f"{run['trial']}: generated responses diverged across {prompt} runs")
+        stories_by_prompt[prompt] = story_text
+    rows = [row for row, _ in evaluated]
+    if output_format == "markdown":
+        print("| Prompt | Server | Run | Turns >20 ms | Max turn (ms) | "
+              "TTFT median (ms) | TTFT max (ms) | Response median (ms) | "
+              "Routine p95 (ms) | Media by 30 s |", file=output)
+        print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |", file=output)
+        labels = {"on": "Inheritance on", "off": "Fixed low", "high": "Fixed high"}
+        for row in sorted(rows, key=lambda row: (tuple(PROMPT_TOKENS).index(row[1]),
+                                                  tuple(TURN_PRIORITIES).index(row[2]), row[3])):
+            (_, prompt, mode, repeat, _, beats, late, worst, _, _, _,
+             ttft_med, _, ttft_max, _, resp_med, _, p95_routine, _,
+             media_sched, media_done, *_) = row
+            print(f"| {prompt.title()} | {labels[mode]} | {repeat} | {late}/{beats} | {worst} | "
+                  f"{ttft_med} | {ttft_max} | {resp_med} | {p95_routine} | "
+                  f"{media_done}/{media_sched} |", file=output)
+        return 0
+    writer = csv.writer(output, lineterminator="\n")
+    columns = index.split(",") + [
+        "beats", "over_20_ms", "max_turn_ms", "requests", "prompt_tokens", "reply_tokens",
+        "ttft_median_ms", "ttft_p95_ms", "ttft_max_ms", "prefill_cpu_median_ms",
+        "response_median_ms", "response_max_ms", "p95_routine_ms", "max_routine_ms",
+        "media_scheduled", "media_served_by_30s",
+        "turn_handler_priorities", "media_handler_priorities", "media_expected_priority_by_30s",
+    ]
+    writer.writerow(columns)
+    writer.writerows(rows)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Validate QNX traces and render their audible A/B.")
     parser.add_argument("directory", type=Path)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--matrix", action="store_true", help="validate and summarize the 27 mixed-load trials")
     action.add_argument("--flood", action="store_true", help="validate and summarize the nine media flood trials")
+    action.add_argument("--ttft", action="store_true", help="validate and summarize the 18 first-token trials")
     action.add_argument("--scene", action="store_true", help="validate the three-warning overlap")
     parser.add_argument("--format", choices=("csv", "markdown"), default="csv")
     args = parser.parse_args()
@@ -434,6 +594,8 @@ def main():
             return matrix_report(args.directory, sys.stdout, args.format)
         if args.flood:
             return matrix_report(args.directory, sys.stdout, args.format, flood=True)
+        if args.ttft:
+            return ttft_report(args.directory, sys.stdout, args.format)
         if args.scene:
             return check_scene(args.directory)
         return report(args.directory)

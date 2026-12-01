@@ -60,3 +60,27 @@ The model runs at priority 20 and the blinker at 30. A fixed channel leaves the 
 Use `on`, `off`, or `high` for the server and `light`, `current`, or `heavy` for the model. `./run_demo.sh --matrix` runs the complete experiment and writes the raw CSV files and English column headings to `logs/v3/`.
 
 The overlap prints the request order and the handler order recorded in QNX. Compare the [recorded serial output](../logs/v3/evidence/console_serial.txt) with the [full results and traces](results.md).
+
+## 7. Repeat the matrix on two vCPUs
+
+From the repository root on Linux, run:
+
+```bash
+./run_demo.sh --matrix --cpus 2
+python3 -I scripts/analyze.py --matrix logs/v5 | diff -u logs/v5/summary.csv -
+```
+
+The runner boots a fresh QNX guest with two vCPUs and runs the same 27 mixed-load trials as step 6. In the recorded run, `pidin` listed Processor1 and Processor2. Raw traces and `summary.csv` are written to `logs/v5/`. If the second command prints nothing, the summary matches the traces.
+
+Open `logs/v5/summary.csv`. Each row is one trial, identified by `load`, `mode` and `repeat`. `over_20_ms` counts late beats out of `beats`, and `max_turn_ms` is the worst one. `tokens_per_s` is model throughput, and `wall_limited_windows` counts inference windows that ran out of wall-clock time. `turn_handler_priorities` shows the handler's priority at entry: 30 for `on` and `high`, 10 for `off`. Compare `over_20_ms` with [the one-vCPU summary](../logs/v3/summary.csv). In the [recorded two-vCPU run](../logs/v5/summary.csv), every row has 0, and throughput at each load barely changes between modes.
+
+## 8. Time the assistant's first token
+
+```bash
+./run_demo.sh --ttft
+python3 -I scripts/analyze.py --ttft logs/v6 | diff -u logs/v6/summary.csv -
+```
+
+The runner uses one vCPU and runs 18 trials. In each trial, the model answers 12 requests while turn beats, routine notifications and media pulses run alongside. `prompt` is `short` or `long`, and `prompt_tokens` gives its length. Raw traces and `summary.csv` are written to `logs/v6/`.
+
+Open `logs/v6/summary.csv` and group the rows by `prompt` and `mode`. `ttft_median_ms` is the median time to first token in that run. `prefill_cpu_median_ms` is the CPU time the model spent on the prompt. `over_20_ms` and `max_turn_ms` show the turn deadline, and `media_served_by_30s` is out of `media_scheduled`. In the [recorded run](../logs/v6/summary.csv), `on` and `off` have nearly the same first token, but only `off` has late beats. `high` has no late beats but a slower first token, even though its prefill CPU time matches the other modes. Compare `p95_routine_ms` too: there, `high` is the fastest. The [measurement report](results.md#first-token-latency-under-overlapping-alerts-v6) puts the three settings side by side.

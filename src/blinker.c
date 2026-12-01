@@ -124,9 +124,23 @@ int main(int argc, char **argv)
         scene_request(parse_epoch(argv[2]), argv[3]);
         return EXIT_SUCCESS;
     }
-    if (argc != 2 || sysconf(_SC_NPROCESSORS_ONLN) != 1) {
-        fprintf(stderr, "Usage: blinker START_NS (one QNX vCPU) | --epoch | --tone COMMAND | "
+    long expected_cpus = 1;
+    if (argc == 3 && !strncmp(argv[2], "--cpus=", 7)) {
+        char *end;
+        errno = 0;
+        expected_cpus = strtol(argv[2] + 7, &end, 10);
+        if (errno || end == argv[2] + 7 || *end || expected_cpus < 1 || expected_cpus > 64) {
+            fprintf(stderr, "Expected --cpus=N with 1 <= N <= 64.\n");
+            return EXIT_FAILURE;
+        }
+    } else if (argc != 2) {
+        fprintf(stderr, "Usage: blinker START_NS [--cpus=N] | --epoch | --tone COMMAND | "
                         "--routine START_NS | --media START_NS | --scene START_NS COMMAND\n");
+        return EXIT_FAILURE;
+    }
+    if (sysconf(_SC_NPROCESSORS_ONLN) != expected_cpus) {
+        fprintf(stderr, "Expected %ld online QNX vCPU(s), got %ld.\n",
+                expected_cpus, sysconf(_SC_NPROCESSORS_ONLN));
         return EXIT_FAILURE;
     }
 

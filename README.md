@@ -15,13 +15,23 @@ Clip A uses fixed low (priority 10). In clip B the server inherits the caller's 
 
 ## Results
 
-Across 27 mixed-load trials, inheritance reduced heavy-load turn events over 20 ms from 260/273 to 1/273. With the server fixed high, all 273 heavy-load turns met the threshold and median model throughput fell 3.5% compared with inheritance. In the media flood trials, both modes met all 273 turn deadlines, while median model throughput was 75.17 tokens/s with inheritance and 55.00 tokens/s with the server fixed high. [Full measurement report](docs/results.md)
+On one shared QNX vCPU, inheritance kept the turn signal on time without slowing the assistant's first reply. With a 92-token prompt, the median first token took 743.3 ms with inheritance, 741.0 ms with the server fixed low, and 1,369.8 ms with the server fixed high. In those trials, fixed low had 100/273 turn beats over 20 ms, and at heavy mixed load it had 260/273. Inheritance had 1/273 in each case, and fixed high had none. Fixed high has costs elsewhere: in the media flood trials it served every media request within 30 s, but its median model throughput was 55.00 tokens/s, against 75.17 tokens/s with inheritance.
+
+All rows use one vCPU. Turn counts add up three runs. First-token values average three per-run medians. Throughput is the median of three runs.
+
+| Server setting | Turns over 20 ms, heavy load | Turns over 20 ms, first-token runs (short / long) | Median first token (short / long) | Model throughput, media flood | Media served by 30 s per run (flood / first-token) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed low | 260/273 | 26 / 100 of 273 | 80.7 / 741.0 ms | 74.90 tokens/s | 3,122–3,141 / 6,000 of 6,000 |
+| Inheritance on | 1/273 | 0 / 1 of 273 | 81.2 / 743.3 ms | 75.17 tokens/s | 3,125–3,136 / 6,000 of 6,000 |
+| Fixed high | 0/273 | 0 / 0 of 273 | 151.7 / 1,369.8 ms | 55.00 tokens/s | 6,000 / 6,000 of 6,000 |
+
+On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput was within 1.1% across settings. The trade-off appears only when the alert service and the model share a CPU. [Full measurement report](docs/results.md)
 
 ## Demo video
 
 The 2:52 walkthrough shows Chime running on QNX 8.0. [QNX serial output](logs/v3/evidence/console_serial.txt)
 
-<!-- Add the public YouTube link here when available. -->
+[Watch the walkthrough on YouTube](https://youtu.be/7o9TSUBZ1DM)
 
 ### Listening-clip baseline
 
@@ -44,9 +54,9 @@ The blinker runs at priority 30, inference runs at 20, and the alert service sta
 
 | QNX interface | Where to look |
 | --- | --- |
-| `ChannelCreate()`, `_NTO_CHF_FIXED_PRIORITY`, and `dispatch_create_channel()` set up the message channel and dispatch layer. | [Alert manager](src/chime_mgr.c#L91) |
-| `resmgr_attach()` publishes the device. `resmgr_msgread()` reads each warning and `SchedGet()` samples the handler's priority. | [Alert manager](src/chime_mgr.c#L43) |
-| `MsgSendPulse()` submits a routine notification with its own priority. | [Timed client](src/blinker.c#L40) |
+| `ChannelCreate()`, `_NTO_CHF_FIXED_PRIORITY`, and `dispatch_create_channel()` set up the message channel and dispatch layer. | [Alert manager](src/chime_mgr.c#L100-L140) |
+| `resmgr_attach()` publishes the device. `resmgr_msgread()` reads each warning and `SchedGet()` samples the handler's priority. | [Alert manager](src/chime_mgr.c#L151-L153) |
+| `MsgSendPulse()` submits a routine notification with its own priority. | [Timed client](src/blinker.c#L60-L67) |
 
 The device accepts three commands of four bytes each. Write `turn`, `belt`, or `adas`. The runner exercises the seat-belt and driver-assistance commands and checks that an unknown command fails. Each warning uses about 2 ms of QNX thread CPU time. The measured endpoint is **simulated audio work complete**. The WAVs synthesize clicks from the recorded completion timestamps.
 

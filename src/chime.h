@@ -20,9 +20,12 @@
 #define ROUTINE_SERVED "routine_served.csv"
 #define MEDIA_SENT "media_sent.csv"
 #define MEDIA_SERVED "media_served.csv"
+#define TTFT_LOG "ttft.csv"
 #define ROUTINE_LEAD (17 * MS)
 #define ROUTINE_PERIOD (40 * MS)
 #define MEDIA_PERIOD (5 * MS)
+#define TTFT_LEAD (50 * MS)
+#define TTFT_PERIOD (2400 * MS)
 
 enum {
     WATCH_PRIORITY = 8, MANAGER_PRIORITY = 10, AI_PRIORITY = 20,
@@ -30,6 +33,7 @@ enum {
     ROUTINE_PRIORITY = 15, RELEASE_PRIORITY = 31, ROUTINE_COUNT = 725,
     MEDIA_PRIORITY = 10, MEDIA_COUNT = (TRIAL_SECONDS * SECOND) / MEDIA_PERIOD,
     BELT_PRIORITY = 32, ADAS_PRIORITY = 35,
+    TTFT_REQUESTS = 12, TTFT_REPLY_TOKENS = 24,
 };
 #define BEAT_PERIOD (333 * MS)
 #define AI_PERIOD (389 * MS)

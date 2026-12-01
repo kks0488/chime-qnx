@@ -6,8 +6,13 @@ mode=${1:?Expected on, off, high, scene or shell}
 load=${2:-}
 trial=${3:-$mode}
 flood=${4:-}
+cpus=${5:-1}
 case "$trial" in
     ''|*[!a-z0-9-]*) exit 2 ;;
+esac
+case "$cpus" in
+    1|2) ;;
+    *) exit 2 ;;
 esac
 case "$mode" in
     on) channel_flag= ;;
@@ -19,12 +24,13 @@ case "$mode" in
 esac
 case "$load" in
     '') measure= ;;
-    light|current|heavy) measure=--measure-routine ;;
+    light|current|heavy|short|long) measure=--measure-routine ;;
     *) exit 2 ;;
 esac
 case "$flood:$load" in
-    :*) ;;
+    :|":light"|":current"|":heavy") ;;
     --flood:current) measure="$measure --measure-media" ;;
+    --ttft:short|--ttft:long) measure="$measure --measure-media" ;;
     *) exit 2 ;;
 esac
 
@@ -130,14 +136,22 @@ if [ -n "$load" ]; then
         "$root/blinker" --media "$epoch" &
         media=$!
     fi
-    "$root/ai_assistant" "$epoch" "$root/stories15M.bin" "$root/tokenizer.bin" --load="$load" >stories.txt &
+    if [ "$flood" = "--ttft" ]; then
+        "$root/ai_assistant" "$epoch" "$root/stories15M.bin" "$root/tokenizer.bin" --prompt="$load" >stories.txt &
+    else
+        "$root/ai_assistant" "$epoch" "$root/stories15M.bin" "$root/tokenizer.bin" --load="$load" >stories.txt &
+    fi
 else
 "$root/ai_assistant" "$epoch" "$root/stories15M.bin" "$root/tokenizer.bin" --trial >stories.txt &
 fi
 assistant=$!
 "$root/chime_watch" "$epoch" "$mode" &
 watcher=$!
-"$root/blinker" "$epoch"
+if [ "$cpus" -gt 1 ]; then
+    "$root/blinker" "$epoch" "--cpus=$cpus"
+else
+    "$root/blinker" "$epoch"
+fi
 wait "$assistant"
 assistant=
 wait "$watcher"

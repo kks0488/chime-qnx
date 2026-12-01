@@ -122,3 +122,62 @@ python3 -I scripts/analyze.py --flood logs/v4 --format markdown
 ```
 
 [Summary CSV](../logs/v4/summary.csv) · [Run order](../logs/v4/run_order.csv) · [QNX guest identification](../logs/v4/guest.txt) · [Per-trial traces](../logs/v4/traces/)
+
+## Two vCPUs (v5)
+
+This run repeats the mixed-load matrix on a QNX 8.0.0 guest with two vCPUs. `pidin` in the guest lists Processor1 and Processor2. As in v3, each of the 27 trials schedules 91 turn beats and 725 routine notifications during a 30-second inference interval. The model runs at light, current or heavy load. The server runs with inheritance on, fixed low (priority 10) or fixed high (priority 30). The turn client runs at 30, the model at 20, and routine pulses at 15. One guest runs all nine load/setting pairs once per round for three rounds, in the order given by the `order` column.
+
+In the table, turn counts add up three runs and max turn is the largest of the three. Throughput and routine p95 are medians of the three per-run values.
+
+| Load | Server | Turns >20 ms | Max turn (ms) | Median model tok/s | Median routine p95 (ms) | Wall-limited windows |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Light | Inheritance on | 0/273 | 4.627 | 24.33 | 2.422 | 0 |
+| Light | Fixed low | 0/273 | 4.607 | 24.53 | 2.520 | 0 |
+| Light | Fixed high | 0/273 | 4.808 | 24.43 | 2.277 | 0 |
+| Current | Inheritance on | 0/273 | 4.997 | 77.00 | 2.570 | 0 |
+| Current | Fixed low | 0/273 | 5.066 | 77.00 | 2.628 | 0 |
+| Current | Fixed high | 0/273 | 5.025 | 77.00 | 2.361 | 0 |
+| Heavy | Inheritance on | 0/273 | 4.644 | 104.37 | 2.543 | 0 |
+| Heavy | Fixed low | 0/273 | 4.473 | 104.50 | 2.399 | 0 |
+| Heavy | Fixed high | 0/273 | 4.502 | 104.50 | 2.401 | 0 |
+
+No trial had a beat over 20 ms. Across settings, median throughput at each load was within 1.1%. Single runs varied more than the medians did: light runs produced 24.23–25.90 tokens/s and heavy runs 101.33–104.60 tokens/s. The worst routine delay in any trial was 4.465 ms. With one vCPU, the worst heavy-load routine delay with inheritance was 25.600 seconds. The turn handler entered at 30 with inheritance on and fixed high, and at 10 with fixed low. With inheritance, routine handler entries show priorities 15, 30 and 31, and `routine_boosted` is 2–3 per run.
+
+```bash
+./run_demo.sh --matrix --cpus 2
+python3 -I scripts/analyze.py --matrix logs/v5 | diff -u logs/v5/summary.csv -
+```
+
+Raw traces and `summary.csv` are written to `logs/v5`.
+
+Limits: these are two virtual CPUs in QEMU/KVM on a shared Linux host, not physical multicore hardware. In this configuration, a second vCPU removed the contention behind the one-vCPU results. The measured endpoint is still simulated audio work complete.
+
+[Summary CSV](../logs/v5/summary.csv)
+
+## First-token latency under overlapping alerts (v6)
+
+On one vCPU, the model (priority 20) answers 12 requests per trial. Every prompt in a trial has 10 tokens (short) or 92 tokens (long), as recorded in `prompt_tokens`. Each trial produces 288 reply tokens in total (`reply_tokens`). The model runs at the same time as 91 turn beats from the priority-30 client, routine notifications at 15, and 6,000 scheduled media pulses at 10. Two prompt lengths, three server settings and three repeats give 18 trials, run in the order given by the `order` column.
+
+`ttft_median_ms` is the median time to first token over one run's 12 requests. The table reports the mean of the three per-run medians. Turn counts add up three runs (273 beats), and max turn is the largest of the three. Full reply (`response_median_ms`), prefill CPU (`prefill_cpu_median_ms`) and routine p95 are medians of the three per-run values.
+
+| Prompt | Server | Turns >20 ms | Max turn (ms) | Median first token (ms) | Full reply (ms) | Prefill CPU (ms) | Routine p95 (ms) | Media served by 30 s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Short | Fixed low | 26/273 | 269.495 | 80.7 | 269.188 | 79.447 | 189.218 | 6,000 of 6,000 per run |
+| Short | Inheritance on | 0/273 | 5.347 | 81.2 | 272.986 | 79.287 | 188.530 | 6,000 of 6,000 per run |
+| Short | Fixed high | 0/273 | 6.969 | 151.7 | 500.434 | 79.541 | 2.140 | 6,000 of 6,000 per run |
+| Long | Fixed low | 100/273 | 931.107 | 741.0 | 928.850 | 731.652 | 852.668 | 6,000 of 6,000 per run |
+| Long | Inheritance on | 1/273 | 78.426 | 743.3 | 938.083 | 732.293 | 853.666 | 6,000 of 6,000 per run |
+| Long | Fixed high | 0/273 | 6.757 | 1,369.8 | 1,725.399 | 733.087 | 2.619 | 6,000 of 6,000 per run |
+
+Inheritance's first token was as fast as fixed low's, and it missed 0 and 1 of 273 beats where fixed low missed 26 and 100. Fixed high missed no beats, but its first token took about 1.85x as long. Prefill CPU time was nearly the same in every setting. The extra first-token wait at fixed high therefore came from waiting, not from extra prefill work: the server ran media and routine work at 30, above the model at 20. Inheritance paid in routine delay. Its routine p95 was 188.530 ms and 853.666 ms, against 2.140 ms and 2.619 ms at fixed high. With inheritance, `media_expected_priority_by_30s` is 5,971 (short) and 5,980 (long). It is 6,000 for both fixed settings.
+
+```bash
+./run_demo.sh --ttft
+python3 -I scripts/analyze.py --ttft logs/v6 | diff -u logs/v6/summary.csv -
+```
+
+Raw traces and `summary.csv` are written to `logs/v6`.
+
+Limits: this run covers one vCPU in QEMU/KVM, a small story model and 12 requests per run, and alert timing still ends at simulated audio work complete. Unlike the v4 flood, every setting served all 6,000 media items within 30 s, so this run does not show the media backlog.
+
+[Summary CSV](../logs/v6/summary.csv)
