@@ -158,7 +158,7 @@ Limits: these are two virtual CPUs in QEMU/KVM on a shared Linux host, not physi
 
 ![Turn-beat lateness and assistant first-token waits in one long-prompt run per setting](img/ttft_timeline.png)
 
-One long-prompt run per setting on one vCPU. Each shaded band is an assistant request until its first token. Fixed low misses beats inside every band; inheritance misses none in this run; fixed high keeps the beats but each band is longer. Redraw it with `python3 -I scripts/plot_ttft_timeline.py logs/v6 img/ttft_timeline.png 1`.
+One long-prompt run per setting on one vCPU. Each shaded band is an assistant request until its first token. Fixed low misses beats inside every band; inheritance misses none in this run; fixed high keeps the beats but each band is longer. Redraw it with `python3 -I scripts/plot_ttft_timeline.py logs/v6 docs/img/ttft_timeline.png 1`.
 
 On one vCPU, the model (priority 20) answers 12 requests per trial. Every prompt in a trial has 10 tokens (short) or 92 tokens (long), as recorded in `prompt_tokens`. Each trial produces 288 reply tokens in total (`reply_tokens`). The model runs at the same time as 91 turn beats from the priority-30 client, routine notifications at 15, and 6,000 scheduled media pulses at 10. Two prompt lengths, three server settings and three repeats give 18 trials, run in the order given by the `order` column.
 
@@ -173,7 +173,7 @@ On one vCPU, the model (priority 20) answers 12 requests per trial. Every prompt
 | Long | Inheritance on | 1/273 | 78.426 | 743.3 | 938.083 | 732.293 | 853.666 | 6,000 of 6,000 per run |
 | Long | Fixed high | 0/273 | 6.757 | 1,369.8 | 1,725.399 | 733.087 | 2.619 | 6,000 of 6,000 per run |
 
-Inheritance's first token was as fast as fixed low's, and it missed 0 and 1 of 273 beats where fixed low missed 26 and 100. Fixed high missed no beats, but its first token took 1.84x (long prompt) to 1.87x (short prompt) as long as with inheritance. Prefill CPU time was nearly the same in every setting. The extra first-token wait at fixed high therefore came from waiting, not from extra prefill work: the server ran media and routine work at 30, above the model at 20. Inheritance paid in routine delay. Its routine p95 was 188.530 ms and 853.666 ms, against 2.140 ms and 2.619 ms at fixed high. With inheritance, `media_expected_priority_by_30s` is 5,971 (short) and 5,980 (long). It is 6,000 for both fixed settings.
+Inheritance's first token was 0.5 ms (short prompt) and 2.3 ms (long prompt) slower than fixed low's, and it missed 0 and 1 of 273 beats where fixed low missed 26 and 100. Fixed high missed no beats, but its first token took 1.84x (long prompt) to 1.87x (short prompt) as long as with inheritance. Prefill CPU time was nearly the same in every setting. The extra first-token wait at fixed high therefore came from waiting, not from extra prefill work: the server ran media and routine work at 30, above the model at 20. Inheritance paid in routine delay. Its routine p95 was 188.530 ms and 853.666 ms, against 2.140 ms and 2.619 ms at fixed high. With inheritance, `media_expected_priority_by_30s` is 5,971 (short) and 5,980 (long). It is 6,000 for both fixed settings.
 
 ```bash
 ./run_demo.sh --ttft

@@ -38,7 +38,7 @@ One long-prompt run per setting on one vCPU. Each shaded band is an assistant re
 | Alerts and the assistant share one core | Inheritance | 1 of 273 turn beats late, first token 743.3 ms against 1,369.8 ms at fixed high |
 | Low-priority media must all finish within 30 s | Fixed high | 6,000 of 6,000 media requests served, against 3,125–3,136 with inheritance |
 | Routine notifications need short delays | Fixed high | routine p95 2.619 ms, against 853.666 ms with inheritance |
-| A spare core is available and turn timing is what matters | Any | two vCPUs, mixed load only: 0 of 273 beats late in every setting (media flood and first-token trials were not repeated there) |
+| Two vCPUs, mixed load, and turn timing is the criterion | Any | two vCPUs, mixed load only: 0 of 273 beats late in every setting (media flood and first-token trials were not repeated there) |
 
 ## Demo video
 
