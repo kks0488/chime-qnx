@@ -38,7 +38,7 @@ The 2:52 walkthrough shows Chime running on QNX 8.0. [QNX serial output](logs/v3
 QNX 8.0.0 on QEMU/KVM, one vCPU, 30 seconds per setting.
 
 | Priority inheritance | Beats | More than 20 ms late | Peak delay (ms) | Mean jitter (ms) | AI tokens/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| --- | ---: | ---: | ---: | ---: | ---: |
 | On | 91 | 0 | 2.279 | 0.012 | 72.63 |
 | Off | 91 | 61 | 287.020 | 76.754 | 72.77 |
 
