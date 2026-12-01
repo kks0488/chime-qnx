@@ -27,6 +27,10 @@ All rows use one vCPU. Turn counts add up three runs. First-token values average
 
 On two vCPUs, every load and setting pair had 0 of 273 beats over 20 ms, and median model throughput at each load differed by at most 0.82% across settings. We repeated only the mixed-load matrix on two vCPUs; the media flood and first-token trials ran on one vCPU. [Full measurement report](docs/results.md)
 
+![Turn-beat lateness and assistant first-token waits in one long-prompt run per setting](docs/img/ttft_timeline.png)
+
+One long-prompt run per setting on one vCPU. Each shaded band is an assistant request until its first token. Fixed low misses beats inside every band; inheritance misses none in this run; fixed high keeps the beats but each band is longer. Redraw it with `python3 -I scripts/plot_ttft_timeline.py logs/v6 docs/img/ttft_timeline.png 1`.
+
 ### Which setting to pick
 
 | Situation | Setting | Evidence from the recorded runs |
@@ -81,6 +85,7 @@ Use a Linux x86_64 host with [QNX SDP 8.0](https://www.qnx.com/developers/docs/8
 ./run_demo.sh --trial on current  # Run one mixed-load trial
 ./run_demo.sh --matrix           # Run all 27 mixed-load trials
 ./run_demo.sh --scene            # Run the three-warning overlap
+./run_demo.sh --shell            # Open a QNX shell to run the alerts by hand
 ./run_demo.sh --flood            # Run all nine low-priority media flood trials
 ./run_demo.sh --matrix --cpus 2  # Repeat the 27 trials on two vCPUs
 ./run_demo.sh --ttft             # Time the first token under overlapping alerts

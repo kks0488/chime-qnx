@@ -156,6 +156,10 @@ Limits: these are two virtual CPUs in QEMU/KVM on a shared Linux host, not physi
 
 ## First-token latency under overlapping alerts (v6)
 
+![Turn-beat lateness and assistant first-token waits in one long-prompt run per setting](img/ttft_timeline.png)
+
+One long-prompt run per setting on one vCPU. Each shaded band is an assistant request until its first token. Fixed low misses beats inside every band; inheritance misses none in this run; fixed high keeps the beats but each band is longer. Redraw it with `python3 -I scripts/plot_ttft_timeline.py logs/v6 img/ttft_timeline.png 1`.
+
 On one vCPU, the model (priority 20) answers 12 requests per trial. Every prompt in a trial has 10 tokens (short) or 92 tokens (long), as recorded in `prompt_tokens`. Each trial produces 288 reply tokens in total (`reply_tokens`). The model runs at the same time as 91 turn beats from the priority-30 client, routine notifications at 15, and 6,000 scheduled media pulses at 10. Two prompt lengths, three server settings and three repeats give 18 trials, run in the order given by the `order` column.
 
 `ttft_median_ms` is the median time to first token over one run's 12 requests. The table reports the mean of the three per-run medians. Turn counts add up three runs (273 beats), and max turn is the largest of the three. Full reply (`response_median_ms`), prefill CPU (`prefill_cpu_median_ms`) and routine p95 are medians of the three per-run values.
