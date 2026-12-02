@@ -79,6 +79,8 @@ Independent scheduling for alerts matters when warnings and infotainment share c
 
 Use a Linux x86_64 host with [QNX SDP 8.0](https://www.qnx.com/developers/docs/8.0/), the QNX x86_64 toolchain (`qcc -Vgcc_ntox86_64`), `mkqnximage`, QEMU with KVM access, OpenSSH client tools, Bash, Python 3 and curl. Install the SDK through QNX Software Center. The default SDK path is `~/qnx800`. Set `QNX_SDP_DIR` if the SDK lives elsewhere.
 
+Before the first run, review the model and tokenizer notices in [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ```bash
 ./build.sh                       # Cross-compile the four QNX programs into .build/
 ./run_demo.sh                    # Reproduce the two trials used for the listening clips
